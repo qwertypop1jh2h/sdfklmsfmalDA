@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aviamasters | Испытай удачу</title>
+
+  <!-- ИСПРАВЛЕНЫ ПУТИ (теперь image вместо images) -->
+  <link rel="preload" href="fonts/BenzinBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="video/promo.mp4" as="video" type="video/mp4">
+  <link rel="preload" href="image/preview.png" as="image">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+
+  <style>
+    @font-face {
+      font-family: "BenzinBold";
+      src: url("fonts/BenzinBold.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-dark: #05081c;
+      --accent-primary: #2979ff;
+      --accent-glow: #00e5ff;
+      --text-main: #ffffff;
+      --text-muted: #8f9bb3;
+      --glass-bg: rgba(255, 255, 255, 0.03);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --glass-blur: blur(20px);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: radial-gradient(circle at 50% 0%, #1a2352 0%, var(--bg-dark) 80%);
+      color: var(--text-main);
+      font-family: "Manrope", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    /* Шум на фоне */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    /* Прелоадер */
+    #preloader {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-dark);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #preloader.hidden { opacity: 0; visibility: hidden; }
+
+    .loader-circle {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      border-top-color: var(--accent-primary);
+      border-left-color: var(--accent-glow);
+      animation: spin 1s linear infinite;
+      box-shadow: 0 0 20px rgba(41, 121, 255, 0.3);
+      margin-bottom: 20px;
+    }
+    .loader-text {
+      font-family: "BenzinBold", sans-serif;
+      font-size: 14px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      animation: pulseText 2s infinite;
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    @keyframes pulseText { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+    .container {
+      width: 100%;
+      max-width: 440px;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+    .container.visible { opacity: 1; transform: translateY(0); }
+
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: 32px;
+      padding: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+    }
+
+    /* --- БЛОК С ВИДЕО --- */
+    .video-wrapper {
+      position: relative;
+      border-radius: 24px;
+      overflow: hidden;
+      aspect-ratio: 16/9;
+      /* ВНИМАНИЕ: Исправил images на image */
+      background-image: url("image/preview.png");
+      background-size: cover;
+      background-position: center;
+      background-color: #000;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      opacity: 0; /* Скрыто, пока не нажали кнопку, чтобы видеть фон */
+      transition: opacity 0.5s ease;
+    }
+    
+    video.playing {
+      opacity: 1;
+    }
+
+    .video-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.4s ease;
+      z-index: 2;
+      cursor: pointer;
+    }
+
+    .video-wrapper.active .video-overlay {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .play-icon-circle {
+      width: 64px;
+      height: 64px;
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 30px rgba(0, 229, 255, 0.25);
+      transition: transform 0.3s ease;
+    }
+
+    .play-icon-circle::after {
+      content: '';
+      display: block;
+      width: 0; height: 0;
+      border-top: 10px solid transparent;
+      border-bottom: 10px solid transparent;
+      border-left: 16px solid #fff;
+      margin-left: 4px;
+    }
+
+    .video-wrapper:hover .play-icon-circle {
+      transform: scale(1.1);
+    }
+
+    .content-area {
+      padding: 25px 20px 35px;
+      text-align: center;
+    }
+
+    h2 {
+      font-family: "BenzinBold", sans-serif;
+      font-size: 24px;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #fff 0%, #b0c7ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-bottom: 25px;
+      line-height: 1.5;
+    }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 18px;
+      border-radius: 16px;
+      font-family: "BenzinBold", sans-serif;
+      font-size: 16px;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .btn-primary {
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-glow));
+      color: #000;
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
+    }
+    .btn-primary:hover { box-shadow: 0 0 35px rgba(0, 229, 255, 0.5); transform: scale(1.02); }
+
+    .btn-secondary {
+      background: rgba(41, 121, 255, 0.1);
+      color: var(--accent-glow);
+      border: 1px solid rgba(41, 121, 255, 0.3);
+      margin-top: 15px;
+    }
+    .btn-secondary:hover { background: rgba(41, 121, 255, 0.2); border-color: var(--accent-glow); }
+
+    .hidden-btn { display: none !important; }
+
+    /* Попап */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 28, 0.85);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.4s ease;
+      z-index: 1000;
+      padding: 20px;
+    }
+    .modal-overlay.active { opacity: 1; visibility: visible; }
+
+    .modal-card {
+      background: linear-gradient(160deg, #121a42 0%, #080b1f 100%);
+      border: 1px solid var(--accent-primary);
+      box-shadow: 0 0 50px rgba(41, 121, 255, 0.2);
+      border-radius: 24px;
+      padding: 40px 30px;
+      text-align: center;
+      width: 100%;
+      max-width: 340px;
+      transform: scale(0.9);
+      transition: transform 0.4s;
+    }
+    .modal-overlay.active .modal-card { transform: scale(1); }
+
+    .win-amount {
+      font-family: "BenzinBold", sans-serif;
+      font-size: 28px;
+      background: linear-gradient(90deg, #00e5ff, #ffffff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+      display: block;
+      filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.5));
+    }
+    .modal-text { color: var(--text-muted); font-size: 15px; margin-bottom: 30px; }
+    .success-icon { font-size: 40px; margin-bottom: 15px; display: block; animation: bounce 2s infinite; }
+    @keyframes bounce { 0%, 20%, 50%, 80%, 100% {transform: translateY(0);} 40% {transform: translateY(-10px);} 60% {transform: translateY(-5px);} }
+  </style>
+</head>
+<body>
+
+  <div id="preloader">
+    <div class="loader-circle"></div>
+    <div class="loader-text">Aviamasters</div>
+  </div>
+
+  <div class="container" id="mainContent">
+    <div class="glass-card">
+      
+      <div class="video-wrapper" id="videoWrapper">
+        <!-- Исправил путь в poster тоже -->
+        <video id="promoVideo" preload="auto" poster="image/preview.png" playsinline muted>
+          <source src="video/promo.mp4" type="video/mp4">
+        </video>
+        
+        <div class="video-overlay" id="playOverlay">
+          <div class="play-icon-circle"></div>
+        </div>
+      </div>
+
+      <div class="content-area">
+        <button class="btn btn-primary" id="playBtn">ИСПЫТАТЬ УДАЧУ</button>
+        
+        <div class="cta-section">
+            <h2>Начни играть</h2>
+            <p class="subtitle">Присоединяйся к нам в Telegram и лови удачу за хвост прямо сейчас.</p>
+            <a href="https://t.me/danyas_zanos" target="_blank" class="btn btn-secondary">
+              Перейти в канал
+            </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="popup">
+    <div class="modal-card">
+      <span class="success-icon">💎</span>
+      <h3>Ваш выигрыш</h3>
+      <span class="win-amount">241 250 ₽</span>
+      <p class="modal-text">Удача на твоей стороне! Забери свой бонус прямо сейчас.</p>
+      <a href="https://t.me/danyas_zanos" target="_blank" class="btn btn-primary">
+        Забрать выигрыш
+      </a>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById('promoVideo');
+    const playBtn = document.getElementById('playBtn');
+    const playOverlay = document.getElementById('playOverlay');
+    const popup = document.getElementById('popup');
+    const preloader = document.getElementById('preloader');
+    const mainContent = document.getElementById('mainContent');
+    const videoWrapper = document.getElementById('videoWrapper');
+
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        preloader.classList.add('hidden');
+        mainContent.classList.add('visible');
+      }, 500);
+    });
+
+    function startGame() {
+      if (navigator.vibrate) navigator.vibrate(50);
+      
+      playBtn.style.opacity = '0';
+      setTimeout(() => { playBtn.classList.add('hidden-btn'); }, 300);
+
+      videoWrapper.classList.add('active');
+      video.classList.add('playing');
+
+      video.muted = false;
+      video.currentTime = 0;
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          video.muted = true;
+          video.play();
+        });
+      }
+
+      setTimeout(() => {
+        popup.classList.add('active');
+        if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+      }, 13000);
+    }
+
+    playBtn.addEventListener('click', startGame);
+    playOverlay.addEventListener('click', startGame);
+  </script>
+</body>
+</html>
